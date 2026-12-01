@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+# Demo data is rebuilt by demo/prepare.py from PolyAI banking77 (CC-BY-4.0).
+demo/raw/
+demo/data/
+# Capture runs hold customer prompts and model outputs.
+runs/
+# GPU-run outputs.
+demo/results/
+demo/adapters/
+# The decision ledger names private infrastructure; it stays local.
+.docket/

@@ -1,0 +1,24 @@
+[project]
+name = "ft-rescue-demo"
+version = "0.1.0"
+description = "LoRA-tune a small open model on banking77 and compare it with a zero-shot base model"
+requires-python = ">=3.11"
+# Pins checked against PyPI on 2026-12-01. unsloth 2026.11.13 caps transformers<=5.17.0,
+# trl<=1.15.0, datasets<5 and torch<2.15, so the newest releases of those are not usable.
+dependencies = [
+    "unsloth==2026.11.13",
+    "unsloth_zoo==2026.11.13",
+    "torch==2.14.1",
+    "torchvision==0.29.2",
+    "transformers==5.17.0",
+    "trl==1.15.0",
+    "peft==0.22.0",
+    "accelerate==1.16.0",
+    "datasets==4.8.5",
+    "bitsandbytes==0.50.2",
+    # Triton kernels for Qwen3.5's Gated DeltaNet layers; without it transformers uses a slow torch path.
+    "flash-linear-attention==0.6.0",
+]
+
+[tool.uv]
+package = false

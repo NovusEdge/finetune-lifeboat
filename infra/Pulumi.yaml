@@ -1,0 +1,81 @@
+name: ftr-gpu
+runtime: yaml
+description: One spot A100 VM for the demo training. Destroy it after each run.
+
+# The project comes from GOOGLE_PROJECT or `pulumi config set gcp:project <id>`.
+config:
+  # A100s exist only in europe-west4-a and -b; -a was stocked out on 2026-12-01.
+  gcp:zone: europe-west4-b
+
+resources:
+  # Own VPC: a NAT that another stack puts on the default network's subnet ranges would block ours,
+  # since GCP allows one NAT per range.
+  net:
+    type: gcp:compute:Network
+    properties:
+      name: ftr-net
+      autoCreateSubnetworks: false
+  subnet:
+    type: gcp:compute:Subnetwork
+    properties:
+      name: ftr-subnet
+      network: ${net.id}
+      region: europe-west4
+      ipCidrRange: 10.90.0.0/24
+  # Org policy compute.vmExternalIpAccess forbids external IPs: SSH comes through IAP, egress through NAT.
+  iapSsh:
+    type: gcp:compute:Firewall
+    properties:
+      name: ftr-allow-iap-ssh
+      network: ${net.id}
+      sourceRanges: ["35.235.240.0/20"]
+      allows:
+        - protocol: tcp
+          ports: ["22"]
+  router:
+    type: gcp:compute:Router
+    properties:
+      name: ftr-router
+      region: europe-west4
+      network: ${net.id}
+  nat:
+    type: gcp:compute:RouterNat
+    properties:
+      name: ftr-nat
+      router: ${router.name}
+      region: europe-west4
+      natIpAllocateOption: AUTO_ONLY
+      sourceSubnetworkIpRangesToNat: ALL_SUBNETWORKS_ALL_IP_RANGES
+  vm:
+    type: gcp:compute:Instance
+    properties:
+      name: ftr-gpu
+      # One A100 40GB fits a bf16 LoRA on a 9B model. For an L4 instead: g2-standard-8 + nvidia-l4 x1 (QLoRA or the 4B model).
+      machineType: a2-highgpu-1g
+      labels:
+        purpose: finetune-lifeboat
+      bootDisk:
+        initializeParams:
+          # The DLVM image ships the NVIDIA driver and CUDA; install-nvidia-driver finishes setup on first boot.
+          image: projects/deeplearning-platform-release/global/images/family/common-cu129-ubuntu-2204-nvidia-580
+          size: 150
+          type: pd-ssd
+      guestAccelerators:
+        - type: nvidia-tesla-a100
+          count: 1
+      scheduling:
+        # GPU VMs cannot live-migrate.
+        onHostMaintenance: TERMINATE
+        # ponytail: spot only; a preemption costs a rerun of a short job. Switch to STANDARD if spot A100s stay unavailable.
+        automaticRestart: false
+        provisioningModel: SPOT
+        preemptible: true
+        instanceTerminationAction: STOP
+      networkInterfaces:
+        - subnetwork: ${subnet.id}
+      metadata:
+        install-nvidia-driver: "True"
+      allowStoppingForUpdate: true
+
+outputs:
+  ssh: gcloud compute ssh ftr-gpu --zone europe-west4-b --tunnel-through-iap
