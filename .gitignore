@@ -9,5 +9,10 @@ runs/
 # GPU-run outputs.
 demo/results/
 demo/adapters/
+# Vertical models: raw downloads and built data come from each prepare.py; results and adapters from GPU runs.
+verticals/*/raw/
+verticals/*/data/
+verticals/*/results/
+verticals/*/adapter/
 # The decision ledger names private infrastructure; it stays local.
 .docket/

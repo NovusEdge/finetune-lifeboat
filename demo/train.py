@@ -60,8 +60,11 @@ def main():
     ap.add_argument("--seed", type=int, default=3407)
     ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--backend", choices=["unsloth", "hf"], default="unsloth")
+    ap.add_argument("--max-seq", type=int, default=modeling.MAX_SEQ)
+    ap.add_argument("--grad-accum", type=int, default=1, help="keeps the effective batch when long rows force a small one")
     args = ap.parse_args()
 
+    modeling.MAX_SEQ = args.max_seq
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     start = time.time()
@@ -72,22 +75,29 @@ def main():
     random.Random(args.seed).shuffle(rows)
     train = [encode(tok, r) for r in rows]
     val = [encode(tok, r) for r in metrics.load_chat(args.val)]
+    # A row cut at MAX_SEQ loses the end of its answer, so the model learns a broken record.
+    truncated = sum(len(r["input_ids"]) == modeling.MAX_SEQ for r in train)
+    if truncated:
+        print(f"warning: {truncated} training rows hit --max-seq {modeling.MAX_SEQ}")
 
     trainer = Trainer(
         model=model, train_dataset=train, eval_dataset=val, data_collator=collator(tok.pad_token_id),
         args=TrainingArguments(
             output_dir=str(out / "ckpt"), per_device_train_batch_size=args.batch_size,
+            gradient_accumulation_steps=args.grad_accum,
             per_device_eval_batch_size=args.batch_size, num_train_epochs=args.epochs, max_steps=args.max_steps,
             # transformers 5 dropped warmup_ratio; a float below 1 here is the warmup fraction.
             learning_rate=args.lr, lr_scheduler_type="cosine", warmup_steps=0.05, weight_decay=0.0,
             bf16=True, logging_steps=10, eval_strategy="epoch", save_strategy="no", report_to="none",
+            # transformers 5.17 replaced group_by_length=True with this; lengths come from input_ids.
+            train_sampling_strategy="group_by_length",
             seed=args.seed, remove_unused_columns=False))
     trainer.train()
     model.save_pretrained(out)
     tok.save_pretrained(out)
 
     (out / "train_log.json").write_text(json.dumps({
-        "args": vars(args), "train_rows": len(train), "val_rows": len(val),
+        "args": vars(args), "train_rows": len(train), "val_rows": len(val), "truncated_rows": truncated,
         "wall_time_s": round(time.time() - start, 1), "gpu": torch.cuda.get_device_name(0),
         "peak_memory_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2),
         "log_history": trainer.state.log_history}, indent=1))

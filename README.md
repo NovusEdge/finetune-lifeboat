@@ -23,6 +23,18 @@ OpenAI stops new self-serve fine-tuning jobs on 15 Dec 2026. Fine-tunes on GPT-4
 
 The larger run trained in 11 minutes on one spot A100. That adapter is on Hugging Face as [NovusEdge/Qwen3.5-9B-banking77-LoRA](https://huggingface.co/NovusEdge/Qwen3.5-9B-banking77-LoRA). `demo/README.md` covers the setup, and `infra/` holds the Pulumi stack for the GPU VM.
 
+## Vertical models
+
+`verticals/` turns incident narratives into JSON records of codes with the same recipe: a LoRA on Qwen3.5-9B, trained on the agency's own coding. The table compares each adapter with the base model prompted with every allowed code, on the same test rows. Record exact match needs every field right at once. `verticals/README.md` has the steps to reproduce them.
+
+| Model | Task | Record exact match, base | Record exact match, LoRA | Mean field accuracy, base | Mean field accuracy, LoRA | Test rows |
+|---|---|---|---|---|---|---|
+| [NovusEdge/Qwen3.5-9B-ntsb-LoRA](https://huggingface.co/NovusEdge/Qwen3.5-9B-ntsb-LoRA) | NTSB aviation accident narrative to 7 codes | 1.7% | 17.5% | 55.1% | 73.7% | 600 |
+| [NovusEdge/Qwen3.5-9B-osha-LoRA](https://huggingface.co/NovusEdge/Qwen3.5-9B-osha-LoRA) | OSHA severe injury report to 5 codes | 12.0% | 58.2% | 64.1% | 88.0% | 500 |
+| [NovusEdge/Qwen3.5-9B-msha-LoRA](https://huggingface.co/NovusEdge/Qwen3.5-9B-msha-LoRA) | MSHA mine accident report to 6 codes | 1.6% | 23.0% | 47.9% | 73.0% | 500 |
+
+The data is published by NTSB and the US Department of Labor; [verticals/README.md](verticals/README.md) covers its sources and terms. These projects are not made, reviewed or endorsed by NTSB, OSHA or MSHA.
+
 ## Terms
 
 Read OpenAI's Services Agreement and Usage Policies yourself; this is not legal advice. As of 1 Dec 2026:
